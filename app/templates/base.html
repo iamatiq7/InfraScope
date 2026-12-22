@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title or "Dashboard" }} | {{ app_name }}</title><link rel="stylesheet" href="/static/app.css"></head>
+<body>
+<nav><strong>{{ app_name }}</strong>
+<a href="/" {% if request.url.path == "/" %}aria-current="page"{% endif %}>Dashboard</a>
+{% for k, label in pages.items() %}<a href="/inventory/{{ k }}" {% if kind == k %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<main>
+<p class="demo"><b>DEMO DATA.</b> Fictional inventory. No vCenter is connected.</p>
+{% block body %}{% endblock %}
+</main>
+<script src="/static/app.js"></script>
+</body></html>

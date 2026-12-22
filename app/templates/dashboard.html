@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<header><h1>Infrastructure overview</h1><div><a class="btn" href="/export/excel">Download Excel</a> <a class="btn alt" href="/export/csv.zip">Download all CSV (ZIP)</a></div></header>
+<dl class="stats">{% for k, v in s.items() if "GB" not in k %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+<section><h2>Datastore capacity</h2>
+<dl class="stats">{% for k, v in s.items() if "GB" in k %}<div><dt>{{ k[:-3] }}</dt><dd>{{ "{:,}".format(v) }} GB</dd></div>{% endfor %}</dl>
+{% for d in stores %}{% set pct = (100 * d["Used GB"] / d["Capacity GB"])|round|int %}
+<div class="bar"><span>{{ d.Datastore }}</span><meter min="0" max="100" low="70" high="80" optimum="0" value="{{ pct }}">{{ pct }}%</meter><span>{{ pct }}% used</span></div>
+{% endfor %}</section>
+<section><h2>CSV reports</h2><p>{% for n in sheets %}<a class="btn alt" href="/export/csv/{{ n }}">{{ n }}</a> {% endfor %}</p></section>
+{% endblock %}
