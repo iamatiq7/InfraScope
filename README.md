@@ -29,12 +29,16 @@ The project aims to provide an RVTools-style reporting experience through a web-
 - ZIP export containing CSV reports.
 - Demo inventory for testing and development.
 
+## Dashboard
+
+Summary cards link to the inventory pages. Charts show VM power state, VMs per vCenter, host CPU and memory utilization, and datastore utilization (warning at 70%, critical at 85%). All values are DEMO DATA; host utilization figures are fixed samples, not measurements.
+
 ## Technology Stack
 
 - **Language:** Python
 - **Backend:** FastAPI
-- **Frontend:** HTML, CSS, JavaScript, Jinja2, HTMX
-- **Excel Reporting:** XlsxWriter
+- **Frontend:** HTML, CSS, JavaScript, Jinja2
+- **Excel Reporting:** openpyxl
 - **Testing:** Pytest
 - **Future VMware Integration:** pyVmomi
 
@@ -66,7 +70,7 @@ InfraScope/
 ## Requirements
 
 - Windows 10/11, Linux, or macOS.
-- Python 3.10 or newer.
+- Python 3.11 or newer.
 - Git.
 
 ## Installation on Windows
@@ -138,7 +142,7 @@ python -m pytest tests -v
 - [x] Initial automated tests.
 
 ### Phase 2 – UI and Reporting Improvements
-- [ ] Dashboard improvements and visualizations.
+- [x] Dashboard improvements and visualizations.
 - [ ] Advanced inventory filters.
 - [ ] Customizable reports.
 - [ ] Improved Excel formatting.

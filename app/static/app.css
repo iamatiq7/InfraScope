@@ -23,3 +23,20 @@ th button{border:0;padding:0;font-weight:600;cursor:pointer}
 th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
 :focus-visible{outline:3px solid #d99a20;outline-offset:2px}
 @media(max-width:760px){body{display:block}nav{flex-direction:row;flex-wrap:wrap}nav strong{width:100%;padding-bottom:4px}main{padding:12px}}
+
+/* Dashboard and sidebar */
+nav strong small{display:block;font-size:12px;font-weight:400;color:#9fbacb}
+nav span{color:#9fbacb;font-size:12px;padding:12px 10px 2px}
+.stats a{display:block;background:#fff;border:1px solid var(--line);border-top:3px solid var(--navy);padding:12px;color:inherit;text-decoration:none}
+.stats a:hover{border-color:var(--teal)}.stats b{display:block;font-size:26px}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:16px}
+.panels section{margin:0;min-width:0}
+.donut{width:150px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;margin:8px auto}
+.donut i{width:100px;aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:600}
+.meter{display:grid;grid-template-columns:110px minmax(40px,1fr) 118px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.track{height:10px;background:#e3eaee;border-radius:5px;overflow:hidden}.track i{display:block;height:100%;background:var(--teal)}
+.track .warn{background:#b7791f}.track .crit{background:#b42318}
+.badge{font-size:12px;border:1px solid currentColor;border-radius:10px;padding:0 7px;white-space:nowrap}
+.badge.ok{color:var(--teal)}.badge.warn{color:#8a5a0a}.badge.crit{color:#b42318}.badge.off{color:#526572}
+div.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.panels a{color:var(--teal)}
+@media(max-width:1000px){div.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

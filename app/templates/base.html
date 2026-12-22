@@ -2,8 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title or "Dashboard" }} | {{ app_name }}</title><link rel="stylesheet" href="/static/app.css"></head>
 <body>
-<nav><strong>{{ app_name }}</strong>
+<nav aria-label="Main"><strong>{{ app_name }}<small>vSphere reporting</small></strong>
+<span>Overview</span>
 <a href="/" {% if request.url.path == "/" %}aria-current="page"{% endif %}>Dashboard</a>
+<span>Inventory</span>
 {% for k, label in pages.items() %}<a href="/inventory/{{ k }}" {% if kind == k %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 <main>

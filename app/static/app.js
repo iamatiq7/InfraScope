@@ -32,5 +32,10 @@ if (table) {
   $("col").onchange = () => { values(); page = 0; draw(); };
   $("prev").onclick = () => { page--; draw(); };
   $("next").onclick = () => { page++; draw(); };
-  values(); draw();
+  const params = new URLSearchParams(location.search);
+  const start = heads.findIndex(h => h.textContent === params.get("col"));
+  if (start >= 0) $("col").value = start;
+  values();
+  if (start >= 0) $("val").value = params.get("val") ?? "";
+  draw();
 }

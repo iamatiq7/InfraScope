@@ -34,3 +34,15 @@ def test_csv_and_zip():
     z = zipfile.ZipFile(io.BytesIO(client.get("/export/csv.zip").content))
     assert len(z.namelist()) == 7 and z.testzip() is None
     assert client.get("/export/csv/nope").status_code == 404
+
+def test_dashboard_components():
+    html = client.get("/").text
+    for text in ["Total vCenters", "Total ESXi hosts", "Total virtual machines", "Powered-on VMs", "Powered-off VMs",
+                 "Total clusters", "Total datastores", "Total storage capacity", "VM power state",
+                 "VMs by vCenter", "Host utilization", "Datastore utilization", "col=Power&amp;val=On", "Critical"]:
+        assert text in html
+
+def test_demo_utilization():
+    hosts = get_inventory()["hosts"]
+    assert all(0 <= h[k] <= 100 for h in hosts for k in ("CPU Used %", "Memory Used %"))
+    assert summary()["Datastores"] == 6

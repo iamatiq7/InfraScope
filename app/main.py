@@ -13,7 +13,7 @@ BASE = Path(__file__).parent
 PAGES = {"vms": "Virtual machines", "hosts": "ESXi hosts", "clusters": "Clusters",
          "datastores": "Datastores", "vcenters": "vCenters", "networks": "Networks"}
 
-app = FastAPI(title=settings.name, version="0.1.0")
+app = FastAPI(title=settings.name, version="0.2.0")
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 templates.env.globals.update(app_name=settings.name, pages=PAGES, sheets=list(reports.SHEETS))
@@ -30,7 +30,7 @@ def health():
 
 @app.get("/")
 def dashboard(request: Request):
-    return render(request, "dashboard.html", s=summary(), stores=get_inventory()["datastores"])
+    return render(request, "dashboard.html", s=summary(), inv=get_inventory())
 
 @app.get("/inventory/{kind}")
 def inventory(request: Request, kind: str):

@@ -8,7 +8,8 @@ def get_inventory() -> dict[str, list[dict]]:
               ("DEMO-CL-APPS", "DEMO-DC-West", vcs[1]), ("DEMO-CL-DR", "DEMO-DC-West", vcs[1])]
     hosts = [{"Host": f"demo-esxi{i+1:02}.example.test", "Cluster": layout[i//2][0], "Datacenter": layout[i//2][1],
               "vCenter": layout[i//2][2], "CPU Cores": 32 if i % 3 else 48, "Memory GB": 512 if i % 2 else 768,
-              "Version": "8.0 (demo)", "State": "Maintenance" if i == 7 else "Connected"} for i in range(8)]
+              "Version": "8.0 (demo)", "CPU Used %": [62, 48, 35, 27, 81, 74, 91, 0][i],
+              "Memory Used %": [71, 66, 42, 39, 88, 69, 77, 0][i], "State": "Maintenance" if i == 7 else "Connected"} for i in range(8)]
     caps = [(10240, 7120), (8192, 3900), (20480, 11800), (10240, 8900), (6144, 2100), (16384, 7600)]
     stores = [{"Datastore": f"DEMO-DS{i+1:02}", "vCenter": vcs[i//3], "Type": "vSAN" if i % 3 == 2 else "VMFS",
                "Capacity GB": c, "Used GB": u, "Free GB": c-u} for i, (c, u) in enumerate(caps)]
@@ -43,5 +44,6 @@ def summary() -> dict[str, int]:
     total = lambda k: sum(s[k] for s in d["datastores"])
     return {"vCenters": len(d["vcenters"]), "ESXi hosts": len(d["hosts"]), "Clusters": len(d["clusters"]),
             "Virtual machines": len(d["vms"]), "Powered-on VMs": on, "Powered-off VMs": len(d["vms"])-on,
+            "Datastores": len(d["datastores"]),
             "Datastore capacity GB": total("Capacity GB"), "Datastore used GB": total("Used GB"),
             "Datastore free GB": total("Free GB")}

@@ -1,10 +1,28 @@
 {% extends "base.html" %}{% block body %}
+{% macro meter(label, pct) %}{% set level = "crit" if pct >= 85 else "warn" if pct >= 70 else "ok" %}
+<div class="meter"><span>{{ label }}</span><div class="track" aria-hidden="true"><i class="{{ level }}" style="width:{{ pct }}%"></i></div>
+<span>{{ pct }}% <span class="badge {{ level }}">{{ {"ok": "Normal", "warn": "Warning", "crit": "Critical"}[level] }}</span></span></div>{% endmacro %}
 <header><h1>Infrastructure overview</h1><div><a class="btn" href="/export/excel">Download Excel</a> <a class="btn alt" href="/export/csv.zip">Download all CSV (ZIP)</a></div></header>
-<dl class="stats">{% for k, v in s.items() if "GB" not in k %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
-<section><h2>Datastore capacity</h2>
-<dl class="stats">{% for k, v in s.items() if "GB" in k %}<div><dt>{{ k[:-3] }}</dt><dd>{{ "{:,}".format(v) }} GB</dd></div>{% endfor %}</dl>
-{% for d in stores %}{% set pct = (100 * d["Used GB"] / d["Capacity GB"])|round|int %}
-<div class="bar"><span>{{ d.Datastore }}</span><meter min="0" max="100" low="70" high="80" optimum="0" value="{{ pct }}">{{ pct }}%</meter><span>{{ pct }}% used</span></div>
-{% endfor %}</section>
+<div class="stats">
+{% for label, value, url in [
+ ("Total vCenters", s["vCenters"], "/inventory/vcenters"), ("Total ESXi hosts", s["ESXi hosts"], "/inventory/hosts"),
+ ("Total virtual machines", s["Virtual machines"], "/inventory/vms"), ("Powered-on VMs", s["Powered-on VMs"], "/inventory/vms?col=Power&val=On"),
+ ("Powered-off VMs", s["Powered-off VMs"], "/inventory/vms?col=Power&val=Off"), ("Total clusters", s["Clusters"], "/inventory/clusters"),
+ ("Total datastores", s["Datastores"], "/inventory/datastores"), ("Total storage capacity", "{:,} GB".format(s["Datastore capacity GB"]), "/inventory/datastores")] %}
+<a href="{{ url }}">{{ label }}<b>{{ value }}</b></a>{% endfor %}
+</div>
+<div class="panels">
+<section><h2>VM power state (demo)</h2>{% set on = 100 * s["Powered-on VMs"] / s["Virtual machines"] %}
+<div class="donut" role="img" aria-label="{{ s['Powered-on VMs'] }} powered on, {{ s['Powered-off VMs'] }} powered off" style="background:conic-gradient(#08706a 0 {{ on }}%,#9aaab5 0)"><i>{{ on|round|int }}%</i></div>
+<p><span class="badge ok">On: {{ s["Powered-on VMs"] }}</span> <span class="badge off">Off: {{ s["Powered-off VMs"] }}</span></p></section>
+<section><h2>VMs by vCenter (demo)</h2>{% for v in inv.vcenters %}
+<div class="meter"><span>{{ v.vCenter.split(".")[0] }}</span><div class="track" aria-hidden="true"><i style="width:{{ 100 * v.VMs / s['Virtual machines'] }}%"></i></div><span>{{ v.VMs }} VMs</span></div>{% endfor %}</section>
+<section><h2>Host utilization (demo sample values)</h2>{% for h in inv.hosts %}
+<p><a href="/inventory/hosts">{{ h.Host.split(".")[0] }}</a> <span class="badge {{ 'ok' if h.State == 'Connected' else 'off' }}">{{ h.State }}</span></p>
+{% if h.State == "Connected" %}{{ meter("CPU", h["CPU Used %"]) }}{{ meter("Memory", h["Memory Used %"]) }}{% endif %}{% endfor %}</section>
+<section><h2>Datastore utilization (demo)</h2>{% for d in inv.datastores %}{{ meter(d.Datastore, (100 * d["Used GB"] / d["Capacity GB"])|round|int) }}{% endfor %}
+<p>Used {{ "{:,}".format(s["Datastore used GB"]) }} GB, free {{ "{:,}".format(s["Datastore free GB"]) }} GB.</p>
+<p>Warning at 70% or more, critical at 85% or more.</p></section>
+</div>
 <section><h2>CSV reports</h2><p>{% for n in sheets %}<a class="btn alt" href="/export/csv/{{ n }}">{{ n }}</a> {% endfor %}</p></section>
 {% endblock %}
