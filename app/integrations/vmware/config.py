@@ -17,11 +17,29 @@ class VCenterConfig:
         if not 0 < self.port < 65536 or self.timeout <= 0:
             raise ValueError("VCENTER_PORT must be 1-65535 and VCENTER_TIMEOUT above 0.")
 
+    @property
+    def label(self) -> str:
+        return self.host if self.port == 443 else f"{self.host}:{self.port}"
+
     @classmethod
-    def from_env(cls) -> "VCenterConfig":
-        env = os.environ.get
-        return cls(host=env("VCENTER_HOST", "").strip(), username=env("VCENTER_USERNAME", ""),
-                   password=env("VCENTER_PASSWORD", ""), port=int(env("VCENTER_PORT") or 443),
-                   timeout=int(env("VCENTER_TIMEOUT") or 30),
-                   verify_tls=env("VCENTER_VERIFY_TLS", "true").strip().lower() != "false",
-                   ca_file=env("VCENTER_CA_FILE") or None)
+    def from_env(cls, prefix: str = "VCENTER_") -> "VCenterConfig":
+        def env(key, default=""):
+            return os.environ.get(prefix + key, default)
+        return cls(host=env("HOST").strip(), username=env("USERNAME"), password=env("PASSWORD"),
+                   port=int(env("PORT") or 443), timeout=int(env("TIMEOUT") or 30),
+                   verify_tls=env("VERIFY_TLS", "true").strip().lower() != "false",
+                   ca_file=env("CA_FILE") or None)
+
+    @classmethod
+    def all_from_env(cls) -> tuple[list["VCenterConfig"], list[str]]:
+        """Reads VCENTER_* plus VCENTER_1_* to VCENTER_20_*; bad entries become warnings."""
+        configs, errors = {}, []
+        for prefix in ["VCENTER_"] + [f"VCENTER_{i}_" for i in range(1, 21)]:
+            if not os.environ.get(prefix + "HOST", "").strip():
+                continue
+            try:
+                config = cls.from_env(prefix)
+                configs[config.label.lower()] = config
+            except ValueError:
+                errors.append(f"{prefix}*: incomplete or invalid settings; skipped.")
+        return list(configs.values()), errors

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 - 2026-12-23
+- Live, read-only inventory in the dashboard and exports, collected only on request.
+- Multiple vCenters, datacenter names, VM storage, warnings for partial failures.
+- Spreadsheet formula escaping and protection for the POST actions.
+
 ## 0.3.0 - 2026-12-22
 - Added a read-only VMware connector and inventory collectors (not yet used by the dashboard), with mocked tests.
 - Added demo and VMware inventory providers.

@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.integrations.vmware import connector as module
 from app.main import PAGES, app
+from app.providers.models import VCenter
 from app.providers import get_provider, vmware as live
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def test_vmware_provider_needs_configuration(no_vcenter):
 
 def test_vmware_provider_load(monkeypatch, no_vcenter):
     monkeypatch.setattr(module, "Disconnect", MagicMock())
-    monkeypatch.setattr(live, "collect_inventory", lambda c: {"vms": []})
+    monkeypatch.setattr(live, "collect_inventory", lambda c, label: ({"vcenters": [VCenter(label, "Connected", 0, 0, 0, 0, "u")]}, []))
     config = live.VCenterConfig("vc.example.test", "user", "placeholder")
     snapshot = live.VMwareProvider(config).load()
     assert not snapshot.is_demo and snapshot.source == "vmware"

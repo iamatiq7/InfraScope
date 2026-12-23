@@ -9,7 +9,12 @@
 {% for k, label in pages.items() %}<a href="/inventory/{{ k }}" {% if kind == k %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 <main>
-<p class="demo"><b>DEMO DATA.</b> Fictional inventory. No vCenter is connected.</p>
+{% if snap.is_demo %}<p class="demo"><b>DEMO DATA.</b> Fictional inventory. No vCenter is connected.</p>
+{% else %}<div class="demo"><b>LIVE VMWARE DATA.</b> Snapshot collected {{ snap.collected_at }}. It does not refresh by itself.
+{% for w in snap.warnings %}<br><b>Warning:</b> {{ w }}{% endfor %}</div>{% endif %}
+<div class="tools"><form method="post" action="/live/collect"><input type="hidden" name="token" value="{{ token }}">
+<button>Collect live inventory</button></form>
+{% if not snap.is_demo %}<form method="post" action="/live/demo"><input type="hidden" name="token" value="{{ token }}"><button>Show demo data</button></form>{% endif %}</div>
 {% block body %}{% endblock %}
 </main>
 <script src="/static/app.js"></script>

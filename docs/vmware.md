@@ -1,5 +1,5 @@
-# VMware connector (Phase 3.1)
-Read-only, and not connected to the dashboard: the web app still shows DEMO DATA only.
+# VMware integration (Phase 3.2)
+Read-only. The app starts on DEMO DATA and contacts vCenter only when you click **Collect live inventory** or run the command below.
 
 ## Setup (Windows PowerShell)
 ```powershell
@@ -25,9 +25,17 @@ Variables already set in the shell override `.env`.
 Python 3.13+ checks certificates more strictly, so an older or non-compliant vCenter certificate can fail even with the right CA. Replace the certificate rather than disabling verification.
 
 ## Limitations
-One vCenter per configuration; not tested against a real vCenter; the timeout applies per network operation, not to the whole collection.
+Snapshots are held in memory and lost on restart; not tested against a real vCenter; the timeout applies per network operation, not to the whole collection.
 
-## Providers
-`app/providers` offers `get_provider("demo")` (default) and `get_provider("vmware")`, each with `load()` returning an `InventorySnapshot`. Nothing connects until you call the VMware provider's `load()` or run the command above.
 
-Both use the same six dataset names, but their row fields differ. The dashboard does not use providers yet; mapping live fields to the dashboard is the next step.
+## Live dashboard
+1. Put your settings in `.env` (`VCENTER_*`, and `VCENTER_1_*` onwards for more vCenters), then restart the app.
+2. Open the dashboard and click **Collect live inventory**. The page waits until collection ends.
+3. Pages and exports then use that snapshot. **Show demo data** switches back.
+
+A failed vCenter or category appears as a warning; totals then cover only what was collected.
+
+- Rows are identified by vCenter plus `ID`, so equal names do not collide.
+- `Disk GB` is provisioned storage (committed plus uncommitted). VM templates are excluded.
+- CPU and memory percentages come from vCenter quick statistics at collection time.
+- The app has no sign-in: everyone using this running instance sees the same snapshot. Keep it on `127.0.0.1`.

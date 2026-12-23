@@ -62,21 +62,37 @@ def page(obj, token=None, **props):
 
 def test_collect_inventory_with_paging(sdk):
     content = sdk[0].return_value.RetrieveContent.return_value
+    content.about.instanceUuid = "uuid-1"
     view = MagicMock(spec=vim.view.ContainerView)
     content.viewManager.CreateContainerView.return_value = view
+    dc, folder = vim.Datacenter("dc1"), vim.Folder("f1")
     cluster, host = vim.ClusterComputeResource("c1"), vim.HostSystem("h1")
+    pages = {
+        vim.Datacenter: page(dc, name="DC1"),
+        vim.Folder: page(folder, parent=dc),
+        vim.ComputeResource: page(cluster, name="cl1", parent=folder),
+        vim.HostSystem: page(host, name="esx1", parent=cluster, summary__hardware__numCpuCores=10,
+                             summary__hardware__cpuMhz=2000, summary__quickStats__overallCpuUsage=5000),
+        vim.VirtualMachine: page(vim.VirtualMachine("v1"), token="next", name="vm1", runtime__host=host,
+                                 runtime__powerState="poweredOn", summary__storage__committed=2 * 1024**3),
+        vim.Network: page(vim.Network("n1"), name="net1"),
+    }
     pc = content.propertyCollector
-    pc.RetrievePropertiesEx.side_effect = [
-        page(cluster, name="cl1", host=[host]),
-        page(host, name="esx1", parent=cluster),
-        page(vim.VirtualMachine("v1"), token="next", name="vm1", runtime__host=host),
-        page(vim.Datastore("d1"), name="ds1", summary__capacity=2 * 1024**3),
-        page(vim.Network("n1"), name="net1"),
-    ]
+
+    def retrieve(specs, options):
+        kind = specs[0].propSet[0].type
+        if kind is vim.Datastore:
+            raise TimeoutError
+        return pages[kind]
+
+    pc.RetrievePropertiesEx.side_effect = retrieve
     pc.ContinueRetrievePropertiesEx.return_value = page(vim.VirtualMachine("v2"), name="vm2")
     with vmware.VCenterConnector(CONFIG) as connector:
-        data = vmware.collect_inventory(connector)
-    assert data["hosts"][0]["cluster"] == "cl1" and data["clusters"][0]["hosts"] == 1
-    assert [v["name"] for v in data["vms"]] == ["vm1", "vm2"] and data["vms"][0]["host"] == "esx1"
-    assert data["datastores"][0]["capacity_gb"] == 2 and data["networks"][0]["name"] == "net1"
-    assert len(data["vcenters"]) == 1 and view.Destroy.call_count == 5
+        data, warnings = vmware.collect_inventory(connector, "vc-a")
+    first, second = data["vms"]
+    assert (first.cluster, first.datacenter, first.power, first.disk_gb, first.id) == ("cl1", "DC1", "On", 2, "v1")
+    assert second.host is None and second.power is None
+    assert data["hosts"][0].cpu_used_pct == 25 and data["hosts"][0].memory_used_pct is None
+    assert data["clusters"][0].vms == 1 and data["datastores"] == []
+    assert len(warnings) == 1 and "datastores" in warnings[0]
+    assert view.Destroy.call_count == 7

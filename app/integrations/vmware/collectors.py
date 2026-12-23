@@ -1,5 +1,6 @@
 """Read-only collectors using the PropertyCollector (batched, few round trips)."""
 from pyVmomi import vim, vmodl
+from app.providers import models as m
 from .connector import VCenterConnector, translate
 
 def _fetch(content, kind, paths) -> list[tuple]:
@@ -19,47 +20,101 @@ def _fetch(content, kind, paths) -> list[tuple]:
     finally:
         view.Destroy()  # removes only the temporary view created above
 
+QUERIES = {
+    "datacenters": (vim.Datacenter, ["name"]),
+    "folders": (vim.Folder, ["parent"]),
+    "compute": (vim.ComputeResource, ["name", "parent"]),
+    "hosts": (vim.HostSystem, ["name", "parent", "runtime.connectionState", "runtime.inMaintenanceMode",
+                               "config.product.version", "summary.hardware.numCpuCores",
+                               "summary.hardware.cpuMhz", "summary.hardware.memorySize",
+                               "summary.quickStats.overallCpuUsage", "summary.quickStats.overallMemoryUsage"]),
+    "vms": (vim.VirtualMachine, ["name", "runtime.powerState", "runtime.host", "config.guestFullName",
+                                 "config.hardware.numCPU", "config.hardware.memoryMB", "config.template",
+                                 "summary.storage.committed", "summary.storage.uncommitted"]),
+    "datastores": (vim.Datastore, ["name", "parent", "summary.type", "summary.capacity",
+                                   "summary.freeSpace", "summary.accessible"]),
+    "networks": (vim.Network, ["name"]),
+}
+POWER = {"poweredOn": "On", "poweredOff": "Off", "suspended": "Suspended"}
+
 def _gb(value):
     return None if value is None else round(value / 1024**3, 1)
 
-def _collect(content) -> dict[str, list[dict]]:
-    about = content.about
-    clusters = _fetch(content, vim.ClusterComputeResource, ["name", "host"])
-    hosts = _fetch(content, vim.HostSystem, [
-        "name", "parent", "runtime.connectionState", "config.product.version",
-        "summary.hardware.numCpuCores", "summary.hardware.memorySize",
-        "summary.quickStats.overallCpuUsage", "summary.quickStats.overallMemoryUsage"])
-    vms = _fetch(content, vim.VirtualMachine, [
-        "name", "runtime.powerState", "runtime.host", "config.guestFullName",
-        "config.hardware.numCPU", "config.hardware.memoryMB", "config.template"])
-    stores = _fetch(content, vim.Datastore, [
-        "name", "summary.type", "summary.capacity", "summary.freeSpace", "summary.accessible"])
-    networks = _fetch(content, vim.Network, ["name"])
-    cluster_names = {obj: p.get("name") for obj, p in clusters}
-    host_names = {obj: p.get("name") for obj, p in hosts}
-    return {
-        "vcenters": [{"name": about.fullName, "version": about.version, "build": about.build,
-                      "instance_uuid": about.instanceUuid}],
-        "hosts": [{"name": p.get("name"), "cluster": cluster_names.get(p.get("parent")),
-                   "state": p.get("runtime.connectionState"), "version": p.get("config.product.version"),
-                   "cpu_cores": p.get("summary.hardware.numCpuCores"),
-                   "memory_gb": _gb(p.get("summary.hardware.memorySize")),
-                   "cpu_used_mhz": p.get("summary.quickStats.overallCpuUsage"),
-                   "memory_used_mb": p.get("summary.quickStats.overallMemoryUsage")} for _, p in hosts],
-        "clusters": [{"name": p.get("name"), "hosts": len(p.get("host", []))} for _, p in clusters],
-        "vms": [{"name": p.get("name"), "power_state": p.get("runtime.powerState"),
-                 "host": host_names.get(p.get("runtime.host")), "guest_os": p.get("config.guestFullName"),
-                 "vcpu": p.get("config.hardware.numCPU"), "memory_mb": p.get("config.hardware.memoryMB"),
-                 "template": p.get("config.template")} for _, p in vms],
-        "datastores": [{"name": p.get("name"), "type": p.get("summary.type"),
-                        "capacity_gb": _gb(p.get("summary.capacity")), "free_gb": _gb(p.get("summary.freeSpace")),
-                        "accessible": p.get("summary.accessible")} for _, p in stores],
-        "networks": [{"name": p.get("name"), "type": type(obj).__name__.split(".")[-1]} for obj, p in networks],
-    }
+def _pct(used, total):
+    return None if used is None or not total else min(100, round(100 * used / total))
 
-def collect_inventory(connector: VCenterConnector) -> dict[str, list[dict]]:
+def collect_inventory(connector: VCenterConnector, label: str) -> tuple[dict, list[str]]:
     content = connector.content
     try:
-        return _collect(content)
+        about = content.about
     except Exception as exc:
         raise translate(exc) from None
+    raw, warnings = {}, []
+    for key, (kind, paths) in QUERIES.items():
+        try:
+            raw[key] = dict(_fetch(content, kind, paths))
+        except Exception as exc:
+            raw[key] = {}
+            warnings.append(f"{label}: {key} could not be collected. {translate(exc)}")
+
+    def datacenter(obj):
+        for _ in range(20):  # walk up the folder tree
+            if obj in raw["datacenters"]:
+                return raw["datacenters"][obj].get("name")
+            node = raw["folders"].get(obj) or raw["compute"].get(obj) or raw["datastores"].get(obj)
+            obj = node.get("parent") if node else None
+            if obj is None:
+                break
+        return None
+
+    hosts = {}
+    for obj, p in raw["hosts"].items():
+        parent = p.get("parent")
+        cores, mhz = p.get("summary.hardware.numCpuCores"), p.get("summary.hardware.cpuMhz")
+        memory = p.get("summary.hardware.memorySize")
+        used_mb = p.get("summary.quickStats.overallMemoryUsage")
+        connection = p.get("runtime.connectionState")
+        state = ("Maintenance" if p.get("runtime.inMaintenanceMode")
+                 else "Connected" if connection == "connected" else connection)
+        total_mhz = cores * mhz if cores and mhz else None
+        cluster = (raw["compute"].get(parent, {}).get("name")
+                   if isinstance(parent, vim.ClusterComputeResource) else None)
+        hosts[obj] = m.Host(p.get("name"), cluster, datacenter(parent), label, cores, _gb(memory),
+                            p.get("config.product.version"), state,
+                            _pct(p.get("summary.quickStats.overallCpuUsage"), total_mhz),
+                            _pct(None if used_mb is None else used_mb * 1024**2, memory),
+                            round(total_mhz / 1000, 1) if total_mhz else None, obj._moId)
+    vms = []
+    for obj, p in raw["vms"].items():
+        if p.get("config.template"):
+            continue
+        host = hosts.get(p.get("runtime.host"))
+        memory, committed = p.get("config.hardware.memoryMB"), p.get("summary.storage.committed")
+        disk = None if committed is None else committed + (p.get("summary.storage.uncommitted") or 0)
+        vms.append(m.VM(p.get("name"), POWER.get(p.get("runtime.powerState")), p.get("config.guestFullName"),
+                        p.get("config.hardware.numCPU"), None if memory is None else round(memory / 1024, 1),
+                        _gb(disk), host and host.name, host and host.cluster, host and host.datacenter,
+                        label, obj._moId))
+    clusters = []
+    for obj, p in raw["compute"].items():
+        if not isinstance(obj, vim.ClusterComputeResource):
+            continue
+        members = {h._moId for h, hp in raw["hosts"].items() if hp.get("parent") == obj}
+        member_names = {hosts[h].name for h in hosts if h._moId in members}
+        clusters.append(m.Cluster(p.get("name"), datacenter(obj), label, len(members),
+                                  sum(v.host in member_names for v in vms), obj._moId))
+    stores = []
+    for obj, p in raw["datastores"].items():
+        ok = p.get("summary.accessible", True)
+        capacity = _gb(p.get("summary.capacity")) if ok else None
+        free = _gb(p.get("summary.freeSpace")) if ok else None
+        used = None if capacity is None or free is None else round(capacity - free, 1)
+        stores.append(m.Datastore(p.get("name"), label, p.get("summary.type"), capacity, used, free, obj._moId))
+    data = {
+        "vcenters": [m.VCenter(label, "Connected", len(raw["datacenters"]), len(clusters), len(hosts),
+                               len(vms), about.instanceUuid)],
+        "hosts": list(hosts.values()), "clusters": clusters, "vms": vms, "datastores": stores,
+        "networks": [m.Network(label, p.get("name"), type(o).__name__.split(".")[-1], o._moId)
+                     for o, p in raw["networks"].items()],
+    }
+    return data, warnings

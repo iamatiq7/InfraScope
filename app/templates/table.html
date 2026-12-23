@@ -3,8 +3,8 @@
 <section>
 <div class="tools"><input id="q" type="search" placeholder="Search" aria-label="Search">
 <select id="col" aria-label="Filter column"></select><select id="val" aria-label="Filter value"></select></div>
-<div class="scroll"><table id="grid"><thead><tr>{% for c in rows[0] %}<th aria-sort="none"><button>{{ c }}</button></th>{% endfor %}</tr></thead>
-<tbody>{% for r in rows %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<div class="scroll"><table id="grid"><thead><tr>{% for c in header %}<th aria-sort="none"><button>{{ c }}</button></th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr>{% for v in r.values() %}<td>{{ "—" if v is none else v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 <div class="tools"><button id="prev">Previous</button><span id="info" aria-live="polite"></span><button id="next">Next</button></div>
 </section>
 {% endblock %}

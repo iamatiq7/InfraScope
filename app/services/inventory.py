@@ -38,12 +38,13 @@ def get_inventory() -> dict[str, list[dict]]:
     return {"vcenters": vcenters, "vms": vms, "hosts": hosts, "clusters": clusters,
             "datastores": stores, "networks": networks}
 
-def summary() -> dict[str, int]:
-    d = get_inventory()
+def summary(data: dict | None = None) -> dict[str, int]:
+    d = data or get_inventory()
     on = sum(v["Power"] == "On" for v in d["vms"])
-    total = lambda k: sum(s[k] for s in d["datastores"])
+    off = sum(v["Power"] == "Off" for v in d["vms"])
+    total = lambda k: round(sum(s[k] or 0 for s in d["datastores"]))
     return {"vCenters": len(d["vcenters"]), "ESXi hosts": len(d["hosts"]), "Clusters": len(d["clusters"]),
-            "Virtual machines": len(d["vms"]), "Powered-on VMs": on, "Powered-off VMs": len(d["vms"])-on,
+            "Virtual machines": len(d["vms"]), "Powered-on VMs": on, "Powered-off VMs": off,
             "Datastores": len(d["datastores"]),
             "Datastore capacity GB": total("Capacity GB"), "Datastore used GB": total("Used GB"),
             "Datastore free GB": total("Free GB")}
