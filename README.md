@@ -196,3 +196,7 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 ---
 
 InfraScope is an independent open-source project built to make VMware infrastructure inventory and reporting easier.
+
+## VMware connector (preview)
+
+A read-only pyVmomi connector is available from the command line; the dashboard still uses DEMO DATA. See [docs/vmware.md](docs/vmware.md).

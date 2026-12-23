@@ -158,6 +158,12 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+.venv/
+.venv314/
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
 
 # Conda environments
 conda-meta/
